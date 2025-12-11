@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>British Grammar Visualizer</title>
+    <style>
+        /* --- CORE STYLES --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1600px; margin: 0 auto; background: white; border-radius: 20px; box-shadow: 0 25px 70px rgba(0,0,0,0.4); overflow: hidden; display: flex; flex-direction: column; height: 95vh; }
+        header { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%); color: white; padding: 20px; text-align: center; flex-shrink: 0; }
+        h1 { font-size: 2em; margin-bottom: 5px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); }
+        
+        .main-grid { display: grid; grid-template-columns: 400px 1fr; flex: 1; overflow: hidden; }
+        
+        /* SIDEBAR */
+        .sidebar { background: #f8f9fa; padding: 20px; border-right: 3px solid #e9ecef; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+        .input-group { margin-bottom: 10px; }
+        .input-label { font-weight: 600; color: #495057; margin-bottom: 5px; display: block; font-size: 0.9em; }
+        .grammar-input { width: 100%; height: 200px; padding: 10px; border: 2px solid #dee2e6; border-radius: 8px; font-family: 'Consolas', monospace; font-size: 13px; resize: vertical; }
+        .string-input { width: 100%; padding: 10px; border: 2px solid #dee2e6; border-radius: 8px; font-family: 'Consolas', monospace; }
+        
+        /* BUTTONS */
+        .button-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        button { padding: 10px; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: transform 0.1s; text-transform: uppercase; color: white; }
+        button:active { transform: scale(0.98); }
+        .btn-primary { background: #667eea; grid-column: span 1; }
+        .btn-success { background: #11998e; grid-column: span 2; }
+        .btn-secondary { background: #f093fb; grid-column: span 1; }
+        .btn-danger { background: #6c757d; grid-column: span 1; }
+        .btn-voice { background: #ff9f43; grid-column: span 1; color: white; } 
+        .btn-voice.active { background: #e55039; }
+
+        /* CONTENT AREA */
+        .content-area { padding: 20px; background: #ffffff; overflow-y: auto; display: flex; flex-direction: column; position: relative; }
+        .tabs { display: flex; gap: 10px; border-bottom: 2px solid #e9ecef; padding-bottom: 10px; flex-shrink: 0; }
+        .tab { padding: 8px 16px; background: #f8f9fa; border: none; border-radius: 6px 6px 0 0; cursor: pointer; color: #6c757d; }
+        .tab.active { background: #667eea; color: white; }
+        .tab-content { display: none; height: 100%; }
+        .tab-content.active { display: block; }
+        #derivationsContainer { padding-bottom: 120px; }
+
+        /* DERIVATION STEPS */
+        .derivation-panel { background: #f8f9fa; padding: 15px; border-radius: 10px; margin-bottom: 15px; border-left: 5px solid #667eea; }
+        .step-container { display: flex; flex-direction: column; gap: 8px; }
+        .derivation-step { display: flex; align-items: center; padding: 8px 12px; background: white; border-radius: 6px; border-left: 3px solid #667eea; box-shadow: 0 1px 3px rgba(0,0,0,0.05); font-size: 14px; }
+        .step-number { min-width: 50px; height: 25px; display: flex; align-items: center; justify-content: center; background: #667eea; color: white; border-radius: 4px; font-size: 11px; font-weight: 700; margin-right: 10px; }
+        .step-content { flex: 1; font-family: 'Consolas', monospace; font-weight: 600; }
+        .terminal { color: #28a745; font-weight: bold; }
+        .non-terminal { color: #dc3545; font-weight: bold; }
+        .highlight-box { background: #fff3cd; padding: 0 4px; border-radius: 3px; border: 1px solid #ffc107; }
+
+        /* TREE CANVAS */
+        .tree-canvas-container { height: 100%; display: flex; flex-direction: column; }
+        #treeCanvas { flex: 1; border: 1px solid #dee2e6; border-radius: 8px; cursor: grab; background: #fafafa; }
+        
+        /* ALERTS */
+        .alert { padding: 10px 15px; border-radius: 8px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; font-size: 0.95em; }
+        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-danger { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .alert-warning { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+        .alert-info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+
+        .comparison-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .example-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+        .example-btn { padding: 6px; background: white; border: 1px solid #dee2e6; border-radius: 4px; cursor: pointer; font-size: 11px; text-align: center; }
+        .example-btn:hover { background: #e9ecef; border-color: #adb5bd; }
+        .speed-control { display: flex; align-items: center; gap: 10px; background: white; padding: 10px; border-radius: 8px; border: 1px solid #dee2e6; }
+        .speed-control input { flex: 1; }
+        .speed-value { font-weight: bold; color: #667eea; font-size: 0.9em; width: 60px; text-align: right; }
+
+        /* CAPTION BOX */
+        .caption-box {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: #fff;
+            padding: 15px 30px;
+            border-radius: 12px;
+            font-size: 20px;
+            font-weight: 500;
+            z-index: 2000;
+            text-align: center;
+            width: 80%;
+            max-width: 800px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.4);
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.2);
+            font-family: 'Segoe UI', sans-serif;
+            line-height: 1.4;
+        }
+        .caption-box.active { display: block; opacity: 1; }
+        .cap-highlight { color: #ffeaa7; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚡ Grammar Visualizer</h1>
+        </header>
+
+        <div class="main-grid">
+            <div class="sidebar">
+                <div class="input-group">
+                    <label class="input-label">📝 Grammar Rules (CFG)</label>
+                    <textarea class="grammar-input" id="grammarInput" spellcheck="false"></textarea>
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">🎯 Target String</label>
+                    <input type="text" class="string-input" id="stringInput">
+                </div>
+
+                <div class="speed-control">
+                    <span style="font-size: 1.2em">⏱️</span>
+                    <input type="range" id="speedSlider" min="0" max="1000" value="1000" step="50">
+                    <span class="speed-value" id="speedValue">1000ms</span>
+                </div>
+
+                <div class="button-group">
+                    <button class="btn-primary" onclick="runDerivation('leftmost')">⬅️ Leftmost</button>
+                    <button class="btn-primary" onclick="runDerivation('rightmost')">➡️ Rightmost</button>
+                    <button class="btn-success" onclick="checkAmbiguity()">🔍 Ambiguity Check</button>
+                    <button class="btn-secondary" onclick="runComparison()">🔄 Compare</button>
+                    <button class="btn-voice" id="voiceBtn" onclick="toggleVoice()">🔇 Voice Off</button>
+                    <button class="btn-danger" id="clearBtn" onclick="clearUI()">🗑️ Clear</button>
+                </div>
+
+                <div class="input-group">
+                    <label class="input-label">📚 Examples</label>
+                    <div class="example-buttons">
+                        <div class="example-btn" onclick="loadExample(1)">Simple</div>
+                        <div class="example-btn" onclick="loadExample(2)">Math (Ambig)</div>
+                        <div class="example-btn" onclick="loadExample(3)">Parens</div>
+                        <div class="example-btn" onclick="loadExample(6)">If-Else</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content-area">
+                <div class="tabs">
+                    <button class="tab active" onclick="switchTab('results')">Results</button>
+                    <button class="tab" onclick="switchTab('tree')">Parse Tree</button>
+                </div>
+
+                <div id="alertArea"></div>
+
+                <div id="resultsTab" class="tab-content active">
+                    <div id="derivationsContainer"></div>
+                </div>
+
+                <div id="treeTab" class="tab-content">
+                    <div class="tree-canvas-container">
+                        <canvas id="treeCanvas" width="1000" height="600"></canvas>
+                        <small style="text-align: center; color: #888; margin-top: 5px;">Click & Drag to Pan | Scroll to Zoom</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="captionBox" class="caption-box"></div>
+
+    <script>
+        // --- CONFIG ---
+        let config = { speed: 1000, maxDepth: 100, maxBFS: 20000 };
+
+        // --- 🇬🇧 BRITISH VOICE CONFIG ---
+        let voiceEnabled = false;
+        let selectedVoice = null;
+        
+        window.speechSynthesis.onvoiceschanged = () => {
+            const voices = window.speechSynthesis.getVoices();
+            // Look for "en-GB" (British English)
+            selectedVoice = voices.find(v => v.lang.includes('en-GB') || v.name.includes('UK') || v.name.includes('Great Britain'));
+            // Fallback to standard English if British not found
+            if(!selectedVoice) selectedVoice = voices.find(v => v.lang.includes('en'));
+        };
+
+        // 🧠 FUNCTION 1: Helper for Rule Reading
+        function formatRuleComponent(text) {
+            if(!text) return "epsilon";
+            let out = text;
+            
+            // Replaces 'a' with " aa " (Sounds like "Aaa")
+            out = out.replace(/a/g, " aa "); 
+
+            out = out.replace(/\+/g, " plus ");
+            out = out.replace(/\*/g, " star "); 
+            out = out.replace(/\-/g, " minus ");
+            out = out.replace(/\//g, " by ");
+            out = out.replace(/\(/g, " open bracket ");
+            out = out.replace(/\)/g, " close bracket ");
+            return out;
+        }
+
+        // 🧠 FUNCTION 2: Helper for RESULT Reading
+        function getSpacedResult(text) {
+            if(!text) return "epsilon";
+            return text.split('').map(char => {
+                // FORCE 'a' to sound long like "Aaa"
+                if(char === 'a') return " aa "; 
+
+                if(char === '+') return " plus ";
+                if(char === '*') return " star ";
+                if(char === '-') return " minus ";
+                if(char === '/') return " by ";
+                if(char === '(') return " open ";
+                if(char === ')') return " close ";
+                // Add comma after every character to force pause
+                return char; 
+            }).join(' , '); 
+        }
+
+        function toggleVoice() {
+            voiceEnabled = !voiceEnabled;
+            const btn = document.getElementById('voiceBtn');
+            const box = document.getElementById('captionBox');
+            
+            if (voiceEnabled) {
+                btn.textContent = "🔊 Voice On";
+                btn.classList.add('active');
+                box.classList.add('active'); 
+                box.textContent = "Voice Enabled.";
+                
+                // Set optimal speed for listening
+                config.speed = 1000;
+                document.getElementById('speedSlider').value = 1000;
+                document.getElementById('speedValue').textContent = "1000ms";
+                
+                speak("Voice enabled.");
+            } else {
+                btn.textContent = "🔇 Voice Off";
+                btn.classList.remove('active');
+                box.classList.remove('active'); 
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        function speak(displayText, speechText = null) {
+            return new Promise(resolve => {
+                if (!voiceEnabled || config.speed === 0) { resolve(); return; }
+                
+                window.speechSynthesis.cancel();
+                
+                // Show clean text in caption (Visual)
+                const captionEl = document.getElementById('captionBox');
+                
+                // Make visual captions pretty
+                let prettyHTML = displayText
+                    .replace(/->/g, "→")
+                    .replace(/\+/g, "<span class='cap-highlight'>+</span>")
+                    .replace(/\*/g, "<span class='cap-highlight'>*</span>");
+                
+                captionEl.innerHTML = prettyHTML;
+                captionEl.classList.add('active');
+
+                // Speak the phonetic version (Audio)
+                const textToSpeak = speechText || displayText;
+                const u = new SpeechSynthesisUtterance(textToSpeak);
+                
+                if (selectedVoice) u.voice = selectedVoice;
+                
+                u.rate = 0.9; // Natural speed
+                u.pitch = 1.0; 
+                
+                u.onend = resolve;
+                u.onerror = resolve;
+                window.speechSynthesis.speak(u);
+            });
+        }
+
+        // --- GRAMMAR ENGINE (Unchanged) ---
+        class Grammar {
+            constructor(text) {
+                this.rules = new Map();
+                this.start = null;
+                this.nonTerms = new Set();
+                this.parse(text);
+            }
+            parse(text) {
+                const lines = text.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//'));
+                if (!lines.length) throw new Error("Empty grammar");
+                lines.forEach((line, i) => {
+                    const [lhs, rhs] = line.replace(/→/g, '->').split('->').map(s => s.trim());
+                    if (!lhs || !rhs) throw new Error(`Syntax error line ${i+1}`);
+                    if (i === 0) this.start = lhs;
+                    this.nonTerms.add(lhs);
+                    if (!this.rules.has(lhs)) this.rules.set(lhs, []);
+                    rhs.split('|').forEach(p => {
+                        let prod = p.trim().replace(/\s/g, ''); 
+                        if (['ε','epsilon'].includes(prod.toLowerCase())) prod = '';
+                        this.rules.get(lhs).push(prod);
+                    });
+                });
+            }
+            isNonTerm(char) { return this.nonTerms.has(char); }
+        }
+
+        class Engine {
+            constructor(grammar, target) {
+                this.g = grammar;
+                this.t = target.replace(/\s/g, '');
+            }
+            derive(mode) {
+                const stack = [{ str: this.g.start, steps: [], prods: [] }];
+                const visited = new Set();
+                while (stack.length) {
+                    const { str, steps, prods } = stack.pop(); 
+                    if (str === this.t) return { steps: [...steps, {str, idx: -1}], prods };
+                    if (str.length > this.t.length + 5) continue;
+                    const key = str + '|' + mode;
+                    if (visited.has(key)) continue;
+                    visited.add(key);
+                    const idx = mode === 'leftmost' ? this.findLeft(str) : this.findRight(str);
+                    if (idx === -1) continue;
+                    const nt = str[idx];
+                    const rules = this.g.rules.get(nt) || [];
+                    for (let i = rules.length - 1; i >= 0; i--) {
+                        const prod = rules[i];
+                        const nextStr = str.slice(0, idx) + prod + str.slice(idx + 1);
+                        stack.push({
+                            str: nextStr,
+                            steps: [...steps, {str, idx}],
+                            prods: [...prods, { rule: `${nt} -> ${prod||'ε'}` }]
+                        });
+                    }
+                }
+                return null;
+            }
+            findAmbiguity() {
+                const queue = [{ str: this.g.start, steps: [], prods: [] }];
+                const results = [];
+                const signatures = new Set();
+                let iter = 0;
+                while (queue.length && results.length < 2 && iter++ < config.maxBFS) {
+                    const { str, steps, prods } = queue.shift(); 
+                    if (str === this.t) {
+                        const sig = prods.map(p => p.rule).join('|');
+                        if (!signatures.has(sig)) { signatures.add(sig); results.push({ steps: [...steps, {str, idx: -1}], prods }); }
+                        continue;
+                    }
+                    if (str.length > this.t.length + 10) continue; 
+                    const idx = this.findLeft(str);
+                    if (idx === -1) continue;
+                    const nt = str[idx];
+                    const rules = this.g.rules.get(nt) || [];
+                    for (const prod of rules) {
+                        queue.push({
+                            str: str.slice(0, idx) + prod + str.slice(idx + 1),
+                            steps: [...steps, {str, idx}],
+                            prods: [...prods, { rule: `${nt} -> ${prod||'ε'}` }]
+                        });
+                    }
+                }
+                return results;
+            }
+            findLeft(s) { for(let i=0; i<s.length; i++) if(this.g.isNonTerm(s[i])) return i; return -1; }
+            findRight(s) { for(let i=s.length-1; i>=0; i--) if(this.g.isNonTerm(s[i])) return i; return -1; }
+        }
+
+        // --- UI & LOGIC ---
+        let currentController = null;
+        let lastTree = null;
+
+        function runDerivation(mode) {
+            execute(() => {
+                const engine = getEngine();
+                const res = engine.derive(mode);
+                if (!res) throw new Error("No derivation found");
+                renderSingle(res, mode === 'leftmost' ? "Leftmost Derivation" : "Rightmost Derivation", '#667eea');
+                lastTree = buildTree(res, mode);
+            });
+        }
+
+        function checkAmbiguity() {
+            execute(() => {
+                const engine = getEngine();
+                const res = engine.findAmbiguity();
+                if (res.length === 0) throw new Error("Impossible to derive string");
+                if (res.length === 1) {
+                    msg("Grammar is Unambiguous (for this string)", "success");
+                    speak("Grammar is Unambiguous. One unique path found.", "Grammar is Unambiguous. One unique path found.");
+                    renderSingle(res[0], "Unique Derivation", "#11998e");
+                    lastTree = buildTree(res[0], 'leftmost');
+                } else {
+                    msg("⚠️ Ambiguous! Found 2 distinct paths.", "warning");
+                    speak("Ambiguity Detected! Two different paths found.", "Ambiguity Detected! Two different paths found.");
+                    renderCompare(res[0], res[1]);
+                    lastTree = buildTree(res[0], 'leftmost');
+                }
+            });
+        }
+
+        function runComparison() {
+            execute(() => {
+                const engine = getEngine();
+                const l = engine.derive('leftmost');
+                const r = engine.derive('rightmost'); 
+                if (!l || !r) throw new Error("Derivation failed");
+                speak("Comparing Leftmost and Rightmost.", "Comparing Leftmost and Rightmost.");
+                renderCompare(l, r, "Leftmost", "Rightmost");
+                lastTree = buildTree(l, 'leftmost');
+            });
+        }
+
+        // --- EXPLAINABLE RENDERER ---
+        async function renderSingle(data, title, color) {
+            const container = document.getElementById('derivationsContainer');
+            container.innerHTML = '';
+            const panel = createPanel(title, color);
+            const content = panel.querySelector('.step-container');
+            container.appendChild(panel);
+
+            if (config.speed === 0) {
+                const fragment = document.createDocumentFragment();
+                data.steps.forEach((step, i) => fragment.appendChild(createStepEl(step, i, data.prods[i-1])));
+                content.appendChild(fragment);
+            } else {
+                currentController = { stop: false };
+                
+                const startStr = document.getElementById('stringInput').value;
+                await speak(
+                    `Target: ${startStr}`, 
+                    `Target string is, ${getSpacedResult(startStr)}` 
+                );
+
+                for (let i = 0; i < data.steps.length; i++) {
+                    if (currentController.stop) break;
+                    
+                    const el = createStepEl(data.steps[i], i, data.prods[i-1]);
+                    content.appendChild(el);
+                    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                    
+                    if (voiceEnabled) {
+                        const currentStr = data.steps[i].str;
+                        let displayTxt = "";
+                        let speechTxt = "";
+
+                        if (i === 0) {
+                            displayTxt = `Start: ${currentStr}`;
+                            speechTxt = `Start with, ${getSpacedResult(currentStr)}`;
+                        } else {
+                            const prod = data.prods[i-1];
+                            const [lhs, rhs] = prod.rule.split('->').map(s => s.trim());
+                            
+                            // Visual Caption
+                            displayTxt = `Rule: ${lhs} -> ${rhs === '' ? 'ε' : rhs}. Result: ${currentStr}`;
+                            
+                            // Spoken Audio 
+                            speechTxt = `Replace ${lhs}, with ${formatRuleComponent(rhs === '' ? 'epsilon' : rhs)}. `;
+                            speechTxt += `... ... Result is ... `; 
+                            speechTxt += getSpacedResult(currentStr);
+                        }
+                        
+                        await speak(displayTxt, speechTxt);
+                        await new Promise(r => setTimeout(r, 400)); 
+                    } else {
+                        await new Promise(r => setTimeout(r, config.speed));
+                    }
+                }
+                await speak("Done.");
+            }
+        }
+
+        async function renderCompare(d1, d2, t1="Derivation 1", t2="Derivation 2") {
+            const container = document.getElementById('derivationsContainer');
+            container.innerHTML = '<div class="comparison-grid" id="compGrid"></div>';
+            const grid = document.getElementById('compGrid');
+
+            const doRender = async (data, title, colId, color) => {
+                const col = document.createElement('div');
+                col.id = colId;
+                grid.appendChild(col);
+                const panel = createPanel(title, color);
+                const content = panel.querySelector('.step-container');
+                col.appendChild(panel);
+
+                if (config.speed === 0) {
+                    const frag = document.createDocumentFragment();
+                    data.steps.forEach((s, i) => frag.appendChild(createStepEl(s, i, data.prods[i-1])));
+                    content.appendChild(frag);
+                } else {
+                    for (let i = 0; i < data.steps.length; i++) {
+                        if (currentController?.stop) break;
+                        content.appendChild(createStepEl(data.steps[i], i, data.prods[i-1]));
+                        content.lastElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                        await new Promise(r => setTimeout(r, config.speed));
+                    }
+                }
+            };
+
+            currentController = { stop: false };
+            await Promise.all([
+                doRender(d1, t1, 'c1', '#667eea'),
+                doRender(d2, t2, 'c2', '#f5576c')
+            ]);
+        }
+
+        // --- DOM HELPERS ---
+        function createPanel(title, color) {
+            const div = document.createElement('div');
+            div.className = 'derivation-panel';
+            div.style.borderLeftColor = color;
+            div.innerHTML = `<h3 style="color:#1e3c72; margin-bottom:10px">${title}</h3><div class="step-container"></div>`;
+            return div;
+        }
+
+        function createStepEl(step, idx, prod) {
+            const div = document.createElement('div');
+            div.className = 'derivation-step';
+            let html = '';
+            for(let i=0; i<step.str.length; i++) {
+                const char = step.str[i];
+                const cls = /[A-Z]/.test(char) ? 'non-terminal' : 'terminal';
+                if(i === step.idx) html += `<span class="highlight-box"><span class="${cls}">${char}</span></span>`;
+                else html += `<span class="${cls}">${char}</span>`;
+            }
+            if(step.str === '') html = '<span class="terminal">ε</span>';
+            div.innerHTML = `<div class="step-number">${idx===0?'Start':idx}</div><div class="step-content">${html}</div>${prod ? `<div style="font-size:11px; color:#888; margin-left:10px">${prod.rule}</div>` : ''}`;
+            return div;
+        }
+
+        function execute(fn) {
+            clearUI(false); 
+            try {
+                if (currentController) currentController.stop = true;
+                setTimeout(() => {
+                    fn();
+                    switchTab('results');
+                    if (lastTree) drawTree();
+                }, 50);
+            } catch (e) {
+                msg(e.message, 'danger');
+                speak("Error: " + e.message, "Error: " + e.message);
+            }
+        }
+
+        function getEngine() {
+            const gVal = document.getElementById('grammarInput').value;
+            const sVal = document.getElementById('stringInput').value;
+            if (!gVal || !sVal) throw new Error("Missing Input");
+            return new Engine(new Grammar(gVal), sVal);
+        }
+
+        function msg(txt, type='info') {
+            document.getElementById('alertArea').innerHTML = `<div class="alert alert-${type}">${txt}</div>`;
+        }
+
+        function clearUI(all=true) {
+            if (currentController) currentController.stop = true;
+            window.speechSynthesis.cancel();
+            document.getElementById('derivationsContainer').innerHTML = '';
+            document.getElementById('alertArea').innerHTML = '';
+            document.getElementById('treeCanvas').getContext('2d').clearRect(0,0,1000,600);
+            
+            const box = document.getElementById('captionBox');
+            box.classList.remove('active');
+            
+            if(all) {
+                document.getElementById('grammarInput').value = '';
+                document.getElementById('stringInput').value = '';
+                lastTree = null;
+            }
+        }
+
+        // --- TREE VISUALIZATION ---
+        function buildTree(data, mode) {
+            if (!data) return null;
+            const g = new Grammar(document.getElementById('grammarInput').value);
+            const root = { val: g.start, children: [], x:0, y:0 };
+            let fringe = [root];
+            data.prods.forEach(p => {
+                if(!fringe.length) return;
+                const node = mode === 'leftmost' ? fringe.shift() : fringe.pop();
+                const rhs = p.rule.split('->')[1].trim();
+                if (rhs === 'ε' || rhs === '') {
+                    node.children.push({ val: 'ε', children: [] });
+                } else {
+                    const newNodes = [];
+                    for(let char of rhs) {
+                        const child = { val: char, children: [] };
+                        node.children.push(child);
+                        if(g.isNonTerm(char)) newNodes.push(child);
+                    }
+                    if(mode === 'leftmost') fringe = [...newNodes, ...fringe];
+                    else fringe = [...fringe, ...newNodes.reverse()];
+                }
+            });
+            return root;
+        }
+
+        let treeOffset = {x: 500, y: 50};
+        let isDrag = false, startPos = {x:0, y:0};
+        const cvs = document.getElementById('treeCanvas');
+        cvs.addEventListener('mousedown', e => { isDrag=true; startPos={x:e.offsetX - treeOffset.x, y:e.offsetY - treeOffset.y}; });
+        cvs.addEventListener('mousemove', e => { if(isDrag) { treeOffset.x=e.offsetX-startPos.x; treeOffset.y=e.offsetY-startPos.y; requestAnimationFrame(drawTree); }});
+        cvs.addEventListener('mouseup', () => isDrag=false);
+        cvs.addEventListener('mouseleave', () => isDrag=false);
+
+        function drawTree() {
+            if (!lastTree) return;
+            const ctx = cvs.getContext('2d');
+            ctx.clearRect(0, 0, cvs.width, cvs.height);
+            let xCounter = 0;
+            const setX = (node) => {
+                node.children.forEach(setX);
+                if(node.children.length) node.x = (node.children[0].x + node.children[node.children.length-1].x)/2;
+                else node.x = xCounter++ * 50;
+                node.y = node.depth * 70;
+            };
+            const setDepth = (node, d) => { node.depth=d; node.children.forEach(c=>setDepth(c, d+1)); };
+            setDepth(lastTree, 0); xCounter = 0; setX(lastTree);
+            const centerShift = -(xCounter * 50)/2;
+            const drawNode = (node) => {
+                const nx = node.x + treeOffset.x + centerShift, ny = node.y + treeOffset.y;
+                node.children.forEach(c => {
+                    const cx = c.x + treeOffset.x + centerShift, cy = c.y + treeOffset.y;
+                    ctx.beginPath(); ctx.moveTo(nx, ny+15); ctx.lineTo(cx, cy-15); ctx.strokeStyle = '#ccc'; ctx.stroke(); drawNode(c);
+                });
+                ctx.fillStyle = /[A-Z]/.test(node.val) ? '#667eea' : '#11998e';
+                if(node.val === 'ε') ctx.fillStyle = '#aaa';
+                ctx.beginPath(); ctx.roundRect(nx-15, ny-15, 30, 30, 6); ctx.fill();
+                ctx.fillStyle = 'white'; ctx.font = 'bold 14px Consolas'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(node.val, nx, ny);
+            };
+            drawNode(lastTree);
+        }
+
+        // --- INIT ---
+        document.getElementById('speedSlider').oninput = function() {
+            config.speed = parseInt(this.value);
+            document.getElementById('speedValue').textContent = config.speed === 0 ? "Instant" : config.speed + "ms";
+        };
+        function switchTab(id) {
+            document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelector(`button[onclick="switchTab('${id}')"]`).classList.add('active');
+            document.getElementById(id+'Tab').classList.add('active');
+            if(id === 'tree' && lastTree) drawTree();
+        }
+        function loadExample(id) {
+            const exs = {
+                1: {g:"S->AB\nA->aA|a\nB->bB|b", s:"aabb"},
+                2: {g:"E->E+E|E*E|(E)|a", s:"a+a*a"},
+                3: {g:"S->(S)|SS|ε", s:"()()"},
+                6: {g:"S->iEtS|iEtSeS|a\nE->b", s:"ibtibteaea"}
+            };
+            document.getElementById('grammarInput').value = exs[id].g;
+            document.getElementById('stringInput').value = exs[id].s;
+            clearUI(false);
+        }
+        loadExample(2);
+    </script>
+</body>
+</html>
